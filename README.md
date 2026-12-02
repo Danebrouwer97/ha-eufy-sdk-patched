@@ -15,12 +15,22 @@ This is a stopgap, and this repository goes away once an official release fixes 
 
 ## Install
 
-1. In Home Assistant's marketplace, remove the official **eufy-sdk** integration. Its config entry and
-   entities stay; only the files go. Don't restart yet.
-2. Add `https://github.com/Danebrouwer97/ha-eufy-sdk-patched` as a custom repository (category
-   integration), install **eufy-sdk (patched)**, and restart Home Assistant.
+Home Assistant's marketplace (HACS-compatible) won't let two repositories own `eufy_sdk`. It won't install this one
+while the official one is installed, and it won't uninstall the official one while its config entry exists.
+Deleting the config entry would recreate every entity with new IDs, so switch the marketplace over instead.
+The files and the config entry stay as they are:
 
-Home Assistant shows the version as `<official>+patched.1`.
+1. Snapshot Home Assistant, then stop it (`ha core stop`).
+2. In `/config/.storage/marketplace.repositories`, find `mega-yfue/ha-eufy-sdk` and set `installed` to `false`,
+   and `installed_commit` and `version_installed` to `null` (back the file up first).
+3. Start Home Assistant. In the marketplace, add `https://github.com/Danebrouwer97/ha-eufy-sdk-patched` as a custom
+   repository (category integration), install **eufy-sdk (patched)**, and remove the official repository.
+4. Restart Home Assistant. The integration shows as version `<official>+patched.1`, and its update entity is
+   `update.eufy_sdk_patched`. Remove the official repository's orphaned `update.eufy_sdk` and
+   `switch.eufy_sdk_pre_release` entities.
+
+To go back, do the same the other way round: mark this repository as not installed, then add and install the
+official one.
 
 ## Layout
 

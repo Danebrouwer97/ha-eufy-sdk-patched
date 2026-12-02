@@ -1,0 +1,205 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "streaming": {
+        "name": "Streaming"
+      },
+      "connectivity": {
+        "name": "Connectivity"
+      },
+      "package": {
+        "name": "Package"
+      }
+    },
+    "button": {
+      "reboot": {
+        "name": "Reboot"
+      },
+      "refresh_last_event": {
+        "name": "Refresh Last Event"
+      },
+      "tilt_up": {
+        "name": "Tilt up"
+      },
+      "tilt_down": {
+        "name": "Tilt down"
+      },
+      "pan_left": {
+        "name": "Pan left"
+      },
+      "pan_right": {
+        "name": "Pan right"
+      },
+      "preset_goto": {
+        "name": "Go to preset"
+      },
+      "open_lid": {
+        "name": "Open lid"
+      }
+    },
+    "event": {
+      "doorbell": {
+        "name": "Doorbell"
+      },
+      "detection": {
+        "name": "Detection"
+      }
+    },
+    "image": {
+      "last_event": {
+        "name": "Last event"
+      }
+    },
+    "select": {
+      "preset": {
+        "name": "Preset"
+      },
+      "snapshot_policy": {
+        "name": "Snapshot policy",
+        "state": {
+          "default": "Default",
+          "auto": "Automatic",
+          "stored": "Stored",
+          "live": "Live"
+        }
+      }
+    },
+    "sensor": {
+      "info": {
+        "name": "Info"
+      },
+      "last_person": {
+        "name": "Last person"
+      },
+      "stream_url": {
+        "name": "Stream URL"
+      },
+      "light_effect": {
+        "name": "Light Effect"
+      },
+      "current_mode": {
+        "name": "Current mode"
+      }
+    },
+    "switch": {
+      "detect_human": {
+        "name": "Detect human"
+      },
+      "detect_vehicle": {
+        "name": "Detect vehicle"
+      },
+      "detect_pet": {
+        "name": "Detect pet"
+      },
+      "face_recognition": {
+        "name": "Face recognition"
+      }
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the eufy bridge",
+        "description": "Enter the host and port of your ha-eufy-sdk bridge. The RTSP port is the published host port for go2rtc.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "go2rtc_rtsp_port": "RTSP port"
+        }
+      },
+      "hassio_confirm": {
+        "title": "Set up discovered eufy bridge",
+        "description": "Home Assistant discovered the eufy-sdk bridge add-on at {host}. Camera streams will use RTSP at {rtsp}."
+      },
+      "reconfigure": {
+        "title": "Reconfigure the eufy bridge",
+        "description": "Update the bridge host/port or the published go2rtc RTSP port.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "go2rtc_rtsp_port": "RTSP port"
+        }
+      },
+      "twofa": {
+        "title": "Two-factor authentication",
+        "description": "A verification code was sent to your eufy account. Enter it below (tick Resend to request a new one).",
+        "data": {
+          "code": "Verification code",
+          "resend": "Resend code"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "Enter the characters from the image below (tick Refresh for a new one).\n\n{image}",
+        "data": {
+          "answer": "Captcha",
+          "refresh": "Refresh image"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate the eufy bridge",
+        "description": "The bridge at {host} needs to log in again (its session expired, so eufy is asking for 2FA/captcha). Make sure the bridge is running and reachable, then submit to continue."
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the bridge at that host/port.",
+      "invalid_2fa": "That verification code was not accepted.",
+      "invalid_captcha": "That captcha was not accepted."
+    },
+    "abort": {
+      "already_configured": "This bridge is already configured.",
+      "cannot_connect": "Could not reach the bridge.",
+      "invalid_discovery_info": "The eufy bridge add-on sent incomplete discovery information.",
+      "reauth_successful": "The bridge is authenticated again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "eufy bridge options",
+        "description": "Adjust how often the bridge polls the eufy cloud for device state.",
+        "data": {
+          "poll_interval_minutes": "Cloud poll interval (minutes)",
+          "soc_refresh_seconds": "Solarbank SOC-limit refresh (seconds)"
+        },
+        "data_description": {
+          "soc_refresh_seconds": "How often HA re-reads a Solarbank's discharge/charge limits from the cloud, so an app-side change reflects on the sliders. Only applies if you have a Solarbank."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "preset_empty": {
+      "message": "Preset {slot} has no stored position. Save one there from the eufy app first."
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "ringing": "Doorbell ringing",
+      "motion": "Motion detected",
+      "person": "Person detected",
+      "pet": "Pet detected",
+      "dog": "Dog detected",
+      "vehicle": "Vehicle detected",
+      "stranger": "Stranger detected",
+      "sound": "Sound detected",
+      "crying": "Crying detected",
+      "package_delivered": "Package delivered",
+      "package_taken": "Package taken",
+      "package_stranded": "Package left out"
+    }
+  },
+  "issues": {
+    "preload_battery_camera": {
+      "title": "Stream preloading drains {camera}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Turn off stream preloading for {camera}",
+            "description": "{camera} runs on battery, and \"Preload camera stream\" is on for it. Home Assistant then keeps its stream running permanently and reconnects whenever it ends, which wakes the camera over and over and drains its battery.\n\nSubmit to turn preloading off for this camera. Live view still works; it just starts when you open it."
+          }
+        }
+      }
+    }
+  }
+}

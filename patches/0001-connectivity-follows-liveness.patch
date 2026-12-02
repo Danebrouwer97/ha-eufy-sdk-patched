@@ -1,0 +1,102 @@
+From 35e67bd40ef5fc0d3aa1096197b25ea882c29937 Mon Sep 17 00:00:00 2001
+From: Dane Brouwer <27723770+Danebrouwer97@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 12:22:46 +0000
+Subject: [PATCH] Connectivity sensor: follow the liveness facts, not
+ deviceStatus
+
+The Online (connectivity) sensor read the cloud deviceStatus directly. Entity
+availability moved to device_offline() and the bridge liveness facts in #146,
+but the sensor did not, so the two disagree: an Indoor Cam (T8W11C) reports
+deviceStatus False while its P2P session is live, and its connectivity sensor
+reads off for good while every other entity is available.
+
+The sensor now uses device_offline() too, falling back to deviceStatus only
+when the device reports no liveness facts.
+---
+ custom_components/eufy_sdk/binary_sensor.py | 24 +++++++++++++++++----
+ tests/test_device_online.py                 | 21 ++++++++++++++++++
+ 2 files changed, 41 insertions(+), 4 deletions(-)
+
+diff --git a/custom_components/eufy_sdk/binary_sensor.py b/custom_components/eufy_sdk/binary_sensor.py
+index 6512f22..56629e6 100644
+--- a/custom_components/eufy_sdk/binary_sensor.py
++++ b/custom_components/eufy_sdk/binary_sensor.py
+@@ -20,6 +20,7 @@ from .entity import (
+     EufySdkDeviceEntity,
+     EufySdkPropertyEntity,
+     classify,
++    device_offline,
+     has_capability,
+     solix_device_info,
+ )
+@@ -322,9 +323,13 @@ class EufyPackageBinarySensor(EufySdkDeviceEntity, BinarySensorEntity, RestoreEn
+         self.async_write_ha_state()
+ 
+ 
++# The bridge's liveness facts `device_offline` reads (besides `deviceStatus`).
++_LIVENESS_FACTS = ("availability", "streaming", "p2pReachable", "lastSeenMs")
++
++
+ class EufyOnlineBinarySensor(EufySdkDeviceEntity, BinarySensorEntity):
+     """
+-    Whether the device is online, from the cloud's `deviceStatus` (device-list poll).
++    Whether the device is online, judged like its availability (`device_offline`).
+ 
+     The eufy app shows such a device as offline, e.g. a battery camera that lost its
+     radio link to the HomeBase. This sensor stays available while the device is
+@@ -343,9 +348,20 @@ class EufyOnlineBinarySensor(EufySdkDeviceEntity, BinarySensorEntity):
+ 
+     @property
+     def is_on(self) -> bool | None:
+-        """True while `deviceStatus` is True; None until the device reports it."""
+-        status = self.device.get("state", {}).get("deviceStatus")
+-        return None if status is None else bool(status)
++        """
++        Online unless `device_offline` judges the device offline.
++
++        The same liveness facts that decide the device's availability decide this,
++        so the sensor agrees with the device's other entities. `deviceStatus` alone
++        is ambiguous: an Indoor Cam (T8W11C) reports False while its P2P session is
++        live. None until the device reports anything to judge by.
++        """
++        rec = self.device
++        if rec.get("state", {}).get("deviceStatus") is None and not any(
++            rec.get(k) is not None for k in _LIVENESS_FACTS
++        ):
++            return None
++        return not device_offline(rec)
+ 
+ 
+ class EufySolixConnectivitySensor(
+diff --git a/tests/test_device_online.py b/tests/test_device_online.py
+index d7b201f..77627ef 100644
+--- a/tests/test_device_online.py
++++ b/tests/test_device_online.py
+@@ -173,6 +173,27 @@ class OnlineSensorTests(unittest.TestCase):
+         self.assertFalse(off.is_on)
+         self.assertTrue(off.available)
+ 
++    def test_follows_liveness_facts_over_device_status(self):
++        # An Indoor Cam reports deviceStatus False while its P2P session is live.
++        c = coordinator(device_status=False)
++        c.data[SN]["p2pReachable"] = True
++        sensor = EufyOnlineBinarySensor(c, SN)
++        self.assertTrue(sensor.is_on)
++        self.assertEqual(sensor.is_on, sensor.available)
++
++    def test_offline_when_liveness_facts_say_so(self):
++        c = coordinator(device_status=True)
++        c.data[SN]["availability"] = "unavailable"
++        sensor = EufyOnlineBinarySensor(c, SN)
++        self.assertFalse(sensor.is_on)
++        self.assertTrue(sensor.available)
++
++    def test_stale_mains_camera_is_offline_despite_device_status(self):
++        c = coordinator(device_status=True)
++        c.data[INDOOR_SN]["lastSeenMs"] = 0  # long ago, no live P2P
++        c.data[INDOOR_SN]["state"]["deviceStatus"] = True
++        self.assertFalse(EufyOnlineBinarySensor(c, INDOOR_SN).is_on)
++
+     def test_unknown_until_reported(self):
+         sensor = EufyOnlineBinarySensor(coordinator(device_status=None), SN)
+         self.assertIsNone(sensor.is_on)

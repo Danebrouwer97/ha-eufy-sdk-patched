@@ -1,0 +1,99 @@
+# Keeps the patched integration in step with the official ha-eufy-sdk releases.
+#
+# Daily (and on demand): if there is a newer official release, apply the patch to it, run its tests, and
+# open a pull request with the update. Merging it makes Home Assistant offer the update. If the patch no
+# longer applies or a test fails, open an issue instead (GitHub emails the repo owner), and leave the
+# integration as it is.
+#
+# On every push and pull request: apply the patch to the pinned release, run the tests, and check that
+# custom_components/eufy_sdk is exactly that result.
+name: Check upstream
+
+on:
+  schedule:
+    - cron: "41 5 * * *" # daily, 05:41 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: check-upstream-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Compare with the official release and test the patch
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${{ github.event_name }}" in
+            schedule|workflow_dispatch) mode=check ;;
+            *) mode=verify ;;
+          esac
+          set -o pipefail
+          scripts/check-upstream.sh "$mode" 2>&1 | tee run.log
+
+      - name: Open a pull request with the update
+        if: steps.run.outputs.status == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFFICIAL: ${{ steps.run.outputs.official }}
+        run: |
+          branch="upstream/$OFFICIAL"
+          if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" != 0 ]; then
+            echo "A pull request for $OFFICIAL is already open."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A custom_components patches UPSTREAM_VERSION
+          git commit -m "Update to the official ha-eufy-sdk $OFFICIAL"
+          git push -f origin "$branch"
+          gh pr create --head "$branch" --base main \
+            --title "Update to the official ha-eufy-sdk $OFFICIAL" \
+            --body "The official ha-eufy-sdk integration is now **$OFFICIAL**.
+
+          The patch applied to $OFFICIAL and all of the integration's tests passed with it.
+
+          This updates \`custom_components/eufy_sdk\` (the official $OFFICIAL plus the patch) and the patch. Check whether $OFFICIAL fixes the problem itself; if it does, this repository can go. Otherwise merge it, then update eufy-sdk in Home Assistant and restart.
+
+          Official changes: https://github.com/mega-yfue/ha-eufy-sdk/releases/tag/$OFFICIAL"
+
+      - name: Report a failure as an issue
+        if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFFICIAL: ${{ steps.run.outputs.official }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The patch doesn't work with the official ha-eufy-sdk ${OFFICIAL:-(unknown version)}"
+          body="The daily check failed for the official ha-eufy-sdk ${OFFICIAL:-?}. Home Assistant keeps running the current version.
+
+          Log: $RUN_URL
+
+          \`\`\`
+          $(tail -n 40 run.log 2>/dev/null)
+          \`\`\`"
+          existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

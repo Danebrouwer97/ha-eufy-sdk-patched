@@ -1,5 +1,9 @@
 # eufy-sdk (patched)
 
+> **Retired (5 December 2026).** The official [ha-eufy-sdk](https://github.com/mega-yfue/ha-eufy-sdk) 0.8.0 fixes
+> this upstream: the Connectivity sensor follows the device's liveness facts. Install the official integration
+> instead; to switch, follow "To go back" below. This repository is archived.
+
 The official [ha-eufy-sdk](https://github.com/mega-yfue/ha-eufy-sdk) Home Assistant integration plus one
 fix: **the Connectivity sensor follows the same liveness facts as the device's availability**.
 
